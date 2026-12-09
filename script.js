@@ -1,1429 +1,239 @@
-
-/* =========================================
-   DUEL ARENA 2.0
-   OFFLINE GAME ENGINE
-   ========================================= */
-
-"use strict";
-
-const STORAGE_KEY = "duelArenaOfflineV2";
-const ENTRY_FEE = 50;
-const DAILY_REWARD = 50;
-const INITIAL_GAME_POINTS = 100;
-
-const defaultState = {
-    username: "Player_01",
-    coins: 1000,
-    points: 0,
-    xp: 0,
-    wins: 0,
-    losses: 0,
-    draws: 0,
-    matches: 0,
-    inventory: [],
-    transactions: [],
-    lastDailyReward: null,
-    sound: true,
-    animations: true
-};
-
-let state = loadState();
-
-const demoPlayers = [
-    { name: "ShadowKing", xp: 8500, wins: 210 },
-    { name: "DarkWolf", xp: 7200, wins: 185 },
-    { name: "NightFox", xp: 6100, wins: 160 },
-    { name: "GhostX", xp: 4800, wins: 130 },
-    { name: "Player_Elite", xp: 3500, wins: 95 }
-];
-
-const items = {
-    crown: { name: "تاج سلطنتی", price: 250, emoji: "👑" },
-    diamond: { name: "الماس آبی", price: 400, emoji: "💎" },
-    fire: { name: "افکت آتشین", price: 300, emoji: "🔥" }
-};
-
-const coinPackages = {
-    300: { coins: 300, price: "۴۰,۰۰۰ تومان" },
-    700: { coins: 700, price: "۶۰,۰۰۰ تومان" },
-    1000: { coins: 1000, price: "۸۵,۰۰۰ تومان" }
-};
-
-const pageNames = {
-    home: "صفحه اصلی",
-    games: "بازی‌ها",
-    leaderboard: "رتبه‌بندی",
-    tournaments: "تورنمنت‌ها",
-    profile: "پروفایل من",
-    store: "فروشگاه",
-    wallet: "کیف پول",
-    friends: "دوستان",
-    settings: "تنظیمات"
-};
-
-/* =========================================
-   STORAGE
-   ========================================= */
-
-function loadState() {
-    try {
-        const saved = localStorage.getItem(STORAGE_KEY);
-
-        if (saved) {
-            const parsed = JSON.parse(saved);
-
-            return {
-                ...defaultState,
-                ...parsed,
-                inventory: Array.isArray(parsed.inventory)
-                    ? parsed.inventory : [],
-                transactions: Array.isArray(parsed.transactions)
-                    ? parsed.transactions : []
-            };
-        }
-    } catch (error) {
-        console.error("Storage error:", error);
+(() => {
+  "use strict";
+  const STORAGE_KEY = "duelArena3Save";
+  const $ = (s, root=document) => root.querySelector(s);
+  const $$ = (s, root=document) => [...root.querySelectorAll(s)];
+  const today = () => new Date().toISOString().slice(0,10);
+  const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
+  const defaultState = () => ({
+    version:3, coins:1000, points:0, xp:0, level:1, wins:0, losses:0, draws:0,
+    leagueScore:0, totalMatches:0, bestStreak:0, currentStreak:0, dailyStreak:0,
+    lastLogin:"", lastSpin:"", lastMissionDate:"", chestKeys:0, claimedMissions:[],
+    missionProgress:{matches:0,wins:0,games:[]}, history:[], achievements:[],
+    profile:{name:"قهرمان میدان",avatar:"🛡️",frame:"purple",theme:"purple",effects:true,music:false,sfx:true,reduceMotion:false},
+    settings:{difficulty:"normal"}
+  });
+  let state = loadState();
+  let activeGame = null, audioCtx = null, musicTimer = null, toastTimer = null;
+  const titles = ["تازه‌کار","Rookie","Pro","Master","Legend"];
+  const leagues = [{name:"Bronze",min:0},{name:"Silver",min:100},{name:"Gold",min:300},{name:"Platinum",min:650},{name:"Diamond",min:1100},{name:"Master",min:1800},{name:"Legend",min:2800}];
+  const missions = [
+    {id:"matches",title:"ورزشکار میدان",desc:"۳ مسابقه انجام بده",goal:3,reward:70,xp:25},
+    {id:"wins",title:"طعم پیروزی",desc:"۲ مسابقه را ببر",goal:2,reward:100,xp:35},
+    {id:"games",title:"همه‌فن‌حریف",desc:"هر سه بازی را امتحان کن",goal:3,reward:90,xp:30}
+  ];
+  const achievementDefs = [
+    {id:"first",icon:"🏅",name:"اولین پیروزی",desc:"اولین برد",test:s=>s.wins>=1},
+    {id:"ten",icon:"🥉",name:"۱۰ برد",desc:"۱۰ پیروزی",test:s=>s.wins>=10},
+    {id:"fifty",icon:"🏆",name:"۵۰ مسابقه",desc:"۵۰ مسابقه",test:s=>s.totalMatches>=50},
+    {id:"streak",icon:"🔥",name:"زنجیره برد",desc:"۵ برد متوالی",test:s=>s.bestStreak>=5},
+    {id:"level5",icon:"⭐",name:"سطح ۵",desc:"به سطح ۵ برس",test:s=>s.level>=5},
+    {id:"leagueGold",icon:"👑",name:"طلایی",desc:"رسیدن به لیگ Gold",test:s=>leagueFor(s.leagueScore).name==="Gold"||s.leagueScore>300}
+  ];
+  function loadState(){
+    try { const raw=localStorage.getItem(STORAGE_KEY); if(!raw) return defaultState(); const parsed=JSON.parse(raw); return {...defaultState(),...parsed,profile:{...defaultState().profile,...parsed.profile},settings:{...defaultState().settings,...parsed.settings}}; }
+    catch(e){ return defaultState(); }
+  }
+  function save(){ try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){toast("ذخیره‌سازی در مرورگر در دسترس نیست.");} }
+  function toast(msg){const el=$("#toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2600);}
+  function leagueFor(score){return [...leagues].reverse().find(x=>score>=x.min)||leagues[0];}
+  function playerTitle(){return state.level>=20?titles[4]:state.level>=12?titles[3]:state.level>=6?titles[2]:state.level>=3?titles[1]:titles[0];}
+  function xpNeed(){return 100+(state.level-1)*35;}
+  function addXP(amount){state.xp+=amount;while(state.xp>=xpNeed()){state.xp-=xpNeed();state.level++;state.coins+=100;toast(`سطح جدید! اکنون سطح ${state.level} هستی؛ ۱۰۰ سکه جایزه گرفتی.`);}}
+  function addCoins(n){state.coins=Math.max(0,state.coins+n);}
+  function applyTheme(){document.body.classList.remove("theme-ice","theme-fire","theme-gold");if(state.profile.theme!=="purple")document.body.classList.add("theme-"+state.profile.theme);document.body.classList.toggle("reduce-motion",!!state.profile.reduceMotion);}
+  function render(){
+    const rate=state.totalMatches?Math.round(state.wins/state.totalMatches*100):0, league=leagueFor(state.leagueScore), need=xpNeed();
+    $("#coinBalance").textContent=state.coins;$("#levelValue").textContent=state.level;$("#levelTitle").textContent=playerTitle();
+    $("#pointsValue").textContent=state.points;$("#winsValue").textContent=state.wins;$("#winRateValue").textContent=`نرخ برد ${rate}%`;
+    $("#leagueValue").textContent=league.name;$("#leagueScoreValue").textContent=`${state.leagueScore} امتیاز لیگ`;
+    $("#xpText").textContent=`${state.xp} / ${need} XP`;$("#xpBar").style.width=`${Math.min(100,state.xp/need*100)}%`;
+    $("#nextLevelText").textContent=`تا سطح بعدی: ${need-state.xp} XP`;$("#streakText").textContent=`🔥 ورود متوالی: ${state.dailyStreak} روز`;
+    $("#profileName").textContent=state.profile.name;$("#playerTitle").textContent=playerTitle();$("#profileLeague").textContent=league.name+" League";
+    $("#avatarPreview").textContent=state.profile.avatar;$("#avatarPreview").className="avatar-preview frame-"+state.profile.frame;
+    $("#profileWins").textContent=state.wins;$("#profileMatches").textContent=state.totalMatches;$("#profilePoints").textContent=state.points;
+    $("#nameInput").value=state.profile.name;$("#themeSelect").value=state.profile.theme;
+    $("#effectsToggle").checked=state.profile.effects;$("#musicToggle").checked=state.profile.music;$("#sfxToggle").checked=state.profile.sfx;$("#motionToggle").checked=state.profile.reduceMotion;
+    $("#statMatches").textContent=state.totalMatches;$("#statRate").textContent=rate+"%";$("#statStreak").textContent=state.bestStreak;$("#statBest").textContent=state.points;
+    $("#leaderName").textContent=state.profile.name;$("#leaderLevel").textContent=state.level;$("#leaderPoints").textContent=state.points;
+    $("#chestKeys").textContent=state.chestKeys;
+    renderMissions();renderAchievements();renderCalendar();renderStore();renderHistory();renderLeagues();renderChoices();applyTheme();
+  }
+  function renderMissions(){
+    const p=state.missionProgress;
+    $("#missionsList").innerHTML=missions.map(m=>{
+      let value=m.id==="matches"?p.matches:m.id==="wins"?p.wins:p.games.length;
+      let done=value>=m.goal, claimed=state.claimedMissions.includes(m.id);
+      return `<div class="mission-item"><div><b>${m.title}</b><p>${m.desc} • پاداش ${m.reward} سکه و ${m.xp} XP</p></div><div class="mission-progress"><i style="width:${Math.min(100,value/m.goal*100)}%"></i></div><button class="btn small ${claimed?"ghost":"primary"}" data-claim="${m.id}" ${!done||claimed?"disabled":""}>${claimed?"دریافت شد":done?"دریافت":" "+value+"/"+m.goal}</button></div>`;
+    }).join("");
+  }
+  function renderAchievements(){
+    $("#achievementsList").innerHTML=achievementDefs.map(a=>{let unlocked=state.achievements.includes(a.id)||a.test(state);return `<div class="achievement ${unlocked?"unlocked":""}"><b>${a.icon}</b><strong>${a.name}</strong><small>${unlocked?"باز شده":a.desc}</small></div>`;}).join("");
+  }
+  function renderCalendar(){
+    $("#calendarGrid").innerHTML=Array.from({length:7},(_,i)=>`<div class="calendar-day ${i<Math.min(7,state.dailyStreak)?"claimed":""}">${i+1}<br>${["شنبه","یک","دو","سه","چهار","پنج","جمعه"][i]}</div>`).join("");
+    $("#calendarReward").textContent=`ورود متوالی فعلی: ${state.dailyStreak} روز • جایزه ورود امروز در صورت اولین بازدید ثبت می‌شود.`;
+  }
+  function renderStore(){
+    const items=[{id:"avatarFox",icon:"🦊",name:"آواتار روباه",price:180,type:"avatar",value:"🦊"},{id:"avatarStar",icon:"🌟",name:"آواتار ستاره",price:220,type:"avatar",value:"🌟"},{id:"frameIce",icon:"❄️",name:"قاب یخی",price:250,type:"frame",value:"ice"},{id:"frameGold",icon:"✨",name:"قاب طلایی",price:350,type:"frame",value:"gold"}];
+    $("#storeList").innerHTML=items.map(i=>`<div class="store-item"><b>${i.icon}</b><strong>${i.name}</strong><p>🪙 ${i.price}</p><button class="btn small ghost" data-buy="${i.id}">خرید</button></div>`).join("");
+  }
+  function renderChoices(){
+    const avatars=["🛡️","🥷","🐉","🦊","🌟","🤖","👑"];
+    $("#avatarChoices").innerHTML=avatars.map(a=>`<button class="choice ${state.profile.avatar===a?"selected":""}" data-avatar="${a}">${a}</button>`).join("");
+    const frames=[["purple","بنفش"],["ice","یخی"],["gold","طلایی"],["fire","آتشین"]];
+    $("#frameChoices").innerHTML=frames.map(([v,n])=>`<button class="choice ${state.profile.frame===v?"selected":""}" data-frame="${v}">${n}</button>`).join("");
+  }
+  function renderHistory(){
+    const rows=state.history.slice(0,25);
+    $("#historyList").innerHTML=rows.length?rows.map(h=>`<div class="history-item"><div><b>${h.game}</b><small class="muted"> ${new Date(h.date).toLocaleString("fa-IR")}</small></div><span class="${h.result==="برد"?"result-win":h.result==="باخت"?"result-loss":""}">${h.result}</span><b>${h.points>=0?"+":""}${h.points} امتیاز</b></div>`).join(""):'<p class="muted">هنوز مسابقه‌ای ثبت نشده است.</p>';
+  }
+  function renderLeagues(){
+    const current=leagueFor(state.leagueScore);
+    $("#leagueTable").innerHTML=leagues.map(l=>`<div class="league-item ${l.name===current.name?"current":""}"><b>${l.name}</b><span>حداقل ${l.min} امتیاز</span><span>${l.name===current.name?"لیگ فعلی":"رتبه"}</span></div>`).join("");
+  }
+  function registerLogin(){
+    const t=today();if(state.lastLogin===t)return;
+    const yesterday=new Date(Date.now()-86400000).toISOString().slice(0,10);
+    state.dailyStreak=state.lastLogin===yesterday?state.dailyStreak+1:1;state.lastLogin=t;
+    const reward=30+Math.min(state.dailyStreak,7)*10;addCoins(reward);addXP(10);
+    toast(`پاداش ورود روزانه: ${reward} سکه و ۱۰ XP`);save();
+  }
+  function checkAchievements(){
+    achievementDefs.forEach(a=>{if(!state.achievements.includes(a.id)&&a.test(state)){state.achievements.push(a.id);addCoins(60);addXP(25);toast(`دستاورد جدید: ${a.name} • ۶۰ سکه و ۲۵ XP`);}});
+  }
+  function claimMission(id){
+    const m=missions.find(x=>x.id===id);if(!m||state.claimedMissions.includes(id))return;
+    const p=state.missionProgress;const value=id==="matches"?p.matches:id==="wins"?p.wins:p.games.length;
+    if(value<m.goal)return toast("هنوز مأموریت کامل نشده است.");
+    state.claimedMissions.push(id);addCoins(m.reward);addXP(m.xp);state.chestKeys++;
+    toast(`مأموریت تکمیل شد! ${m.reward} سکه، ${m.xp} XP و یک کلید صندوق`);save();render();
+  }
+  function recordMatch(game,result,points,coinReward,xpReward){
+    state.totalMatches++;if(result==="برد"){state.wins++;state.currentStreak++;state.bestStreak=Math.max(state.bestStreak,state.currentStreak);}else if(result==="باخت"){state.losses++;state.currentStreak=0;}else state.draws++;
+    state.points=Math.max(0,state.points+points);state.leagueScore=clamp(state.leagueScore+(result==="برد"?25:result==="باخت"?-12:3),0,99999);
+    addCoins(coinReward);addXP(xpReward);
+    state.history.unshift({game,result,points,date:new Date().toISOString()});state.history=state.history.slice(0,100);
+    state.missionProgress.matches++;if(result==="برد")state.missionProgress.wins++;if(!state.missionProgress.games.includes(game))state.missionProgress.games.push(game);
+    checkAchievements();save();render();
+    if(result==="برد"&&state.profile.effects)showVictory();
+  }
+  function showVictory(){const o=$("#victoryOverlay");o.classList.add("show");sound(880);setTimeout(()=>o.classList.remove("show"),1400);}
+  function startGame(type){
+    if(state.coins<50)return toast("سکه کافی نداری. از مأموریت‌ها و پاداش روزانه سکه بگیر.");
+    state.coins-=50;save();activeGame={type,round:0,player:0,opponent:0,finished:false,tries:0,target:Math.floor(Math.random()*20)+1,board:Array(9).fill(""),turn:"X"};
+    const names={rps:"سنگ، کاغذ، قیچی",ttt:"دوز",guess:"حدس عدد"};$("#gameTitle").textContent=names[type];$("#gameEyebrow").textContent="DUEL IN PROGRESS";openModal("gameModal");renderGame();
+  }
+  function difficulty(){return state.settings.difficulty;}
+  function renderGame(){
+    const g=activeGame;if(!g)return;const c=$("#gameContent");
+    if(g.type==="rps"){
+      c.innerHTML=`<div class="game-message">راند ${g.round+1} از ۱۰ • نتیجه تو: ${g.player} | حریف: ${g.opponent}</div><p class="muted" style="text-align:center">انتخاب کن:</p><div class="game-options">${[["rock","✊","سنگ"],["paper","✋","کاغذ"],["scissors","✌️","قیچی"]].map(([v,e,n])=>`<button class="game-choice" data-rps="${v}">${e}<small>${n}</small></button>`).join("")}</div><div id="roundMessage" class="game-message">هر برد ۱ امتیاز راندی دارد.</div>`;
+    }else if(g.type==="ttt"){
+      c.innerHTML=`<div class="game-message">تو X هستی • حریف O • سه خانه را در یک خط کامل کن.</div><div class="board">${g.board.map((v,i)=>`<button class="cell" data-cell="${i}">${v}</button>`).join("")}</div><div id="roundMessage" class="game-message">نوبت توست.</div><div class="game-controls"><button class="btn ghost" id="newBoard">شروع دوباره</button></div>`;
+    }else{
+      c.innerHTML=`<div class="game-message">یک عدد بین ۱ تا ۲۰ حدس بزن. ${difficulty()==="hard"?"۴":difficulty()==="easy"?"۸":"۶"} فرصت داری.</div><div class="game-controls"><input id="guessInput" type="number" min="1" max="20" placeholder="عدد ۱ تا ۲۰"><button class="btn primary" id="guessBtn">ثبت حدس</button></div><div id="roundMessage" class="game-message">تلاش‌ها: ۰</div>`;
     }
-
-    return { ...defaultState };
-}
-
-function saveState() {
-    try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch (error) {
-        console.error("Could not save data:", error);
-        showToast("ذخیره اطلاعات امکان‌پذیر نبود.");
-    }
-}
-
-/* =========================================
-   HELPERS
-   ========================================= */
-
-function $(id) {
-    return document.getElementById(id);
-}
-
-function formatNumber(number) {
-    return Number(number).toLocaleString("fa-IR");
-}
-
-function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, character => ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;"
-    })[character]);
-}
-
-function todayKey() {
-    const date = new Date();
-
-    return [
-        date.getFullYear(),
-        String(date.getMonth() + 1).padStart(2, "0"),
-        String(date.getDate()).padStart(2, "0")
-    ].join("-");
-}
-
-function getLevelInfo(xp) {
-    let level = 1;
-    let remainingXP = Math.max(0, xp);
-
-    while (remainingXP >= level * 500) {
-        remainingXP -= level * 500;
-        level++;
-    }
-
-    const requiredXP = level * 500;
-
-    return {
-        level,
-        currentXP: remainingXP,
-        requiredXP,
-        progress: Math.min(
-            100,
-            (remainingXP / requiredXP) * 100
-        )
-    };
-}
-
-function showToast(message) {
-    const toast = $("toast");
-
-    toast.textContent = message;
-    toast.classList.add("show");
-
-    clearTimeout(showToast.timer);
-
-    showToast.timer = setTimeout(() => {
-        toast.classList.remove("show");
-    }, 2700);
-}
-
-function addTransaction(title, amount, description = "") {
-    state.transactions.unshift({
-        title,
-        amount,
-        description,
-        date: new Date().toLocaleString("fa-IR")
-    });
-
-    state.transactions = state.transactions.slice(0, 50);
-}
-
-function playSound(frequency = 500) {
-    if (!state.sound) return;
-
-    try {
-        const AudioContextClass =
-            window.AudioContext || window.webkitAudioContext;
-
-        if (!AudioContextClass) return;
-
-        const context = new AudioContextClass();
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-
-        oscillator.frequency.value = frequency;
-        oscillator.type = "sine";
-
-        gain.gain.setValueAtTime(.08, context.currentTime);
-        gain.gain.exponentialRampToValueAtTime(
-            .001,
-            context.currentTime + .12
-        );
-
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-
-        oscillator.start();
-        oscillator.stop(context.currentTime + .12);
-
-        oscillator.onended = () => context.close();
-    } catch (error) {
-        console.warn("Sound unavailable:", error);
-    }
-}
-
-/* =========================================
-   PAGE NAVIGATION
-   ========================================= */
-
-function openPage(pageId) {
-    const target = $(pageId);
-
-    if (!target) return;
-
-    document.querySelectorAll(".page").forEach(page => {
-        page.classList.remove("active");
-    });
-
-    target.classList.add("active");
-
-    document.querySelectorAll(".nav-item[data-page]").forEach(button => {
-        button.classList.toggle(
-            "active",
-            button.dataset.page === pageId
-        );
-    });
-
-    $("pageTitle").textContent =
-        pageNames[pageId] || "Duel Arena";
-
-    $("sidebar").classList.remove("open");
-
-    if (pageId === "settings") {
-        $("usernameInput").value = state.username;
-        $("soundToggle").checked = state.sound;
-        $("animationToggle").checked = state.animations;
-    }
-
-    window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-document.querySelectorAll("[data-page]").forEach(button => {
-    button.addEventListener("click", () => {
-        openPage(button.dataset.page);
-    });
-});
-
-document.querySelectorAll("[data-goto]").forEach(button => {
-    button.addEventListener("click", () => {
-        openPage(button.dataset.goto);
-    });
-});
-
-$("mobileMenu").addEventListener("click", () => {
-    $("sidebar").classList.toggle("open");
-});
-
-/* =========================================
-   DAILY REWARD
-   ========================================= */
-
-function updateDailyButton() {
-    const button = $("dailyRewardBtn");
-
-    const claimed = state.lastDailyReward === todayKey();
-
-    button.disabled = claimed;
-
-    button.textContent = claimed
-        ? "هدیه امروز دریافت شد ✓"
-        : "دریافت ۵۰ سکه";
-}
-
-function claimDailyReward() {
-    if (state.lastDailyReward === todayKey()) {
-        showToast("هدیه امروز رو قبلاً دریافت کردی!");
-        return;
-    }
-
-    state.coins += DAILY_REWARD;
-    state.lastDailyReward = todayKey();
-
-    saveState();
-    updateUI();
-
-    playSound(650);
-    showToast("۵۰ سکه هدیه روزانه دریافت کردی! 🎁");
-}
-
-$("dailyRewardBtn").addEventListener(
-    "click",
-    claimDailyReward
-);
-
-/* =========================================
-   UPDATE DASHBOARD
-   ========================================= */
-
-function updateUI() {
-    const levelInfo = getLevelInfo(state.xp);
-
-    const initial = state.username.charAt(0).toUpperCase();
-
-    $("sidebarUsername").textContent = state.username;
-    $("profileUsername").textContent = state.username;
-
-    $("sidebarLevel").textContent = levelInfo.level;
-    $("profileLevel").textContent = "LEVEL " + levelInfo.level;
-
-    $("profileAvatar").textContent = initial;
-    $("topAvatar").textContent = initial;
-    $("sidebarAvatar").textContent = initial;
-
-    $("headerCoins").textContent = formatNumber(state.coins);
-    $("homeCoins").textContent = formatNumber(state.coins);
-    $("storeCoins").textContent = formatNumber(state.coins);
-    $("walletCoins").textContent = formatNumber(state.coins);
-
-    $("headerPoints").textContent = formatNumber(state.points);
-    $("homePoints").textContent = formatNumber(state.points);
-    $("walletPoints").textContent = formatNumber(state.points);
-    $("profilePoints").textContent = formatNumber(state.points);
-
-    $("homeWins").textContent = formatNumber(state.wins);
-    $("homeMatches").textContent = formatNumber(state.matches);
-
-    $("profileWins").textContent = formatNumber(state.wins);
-    $("profileLosses").textContent = formatNumber(state.losses);
-    $("profileDraws").textContent = formatNumber(state.draws);
-
-    const progressText =
-        `${formatNumber(levelInfo.currentXP)} / ${formatNumber(levelInfo.requiredXP)} XP`;
-
-    $("profileProgressText").textContent = progressText;
-
-    $("profileProgress").style.width =
-        levelInfo.progress + "%";
-
-    updateDailyButton();
-    renderLeaderboard();
-    renderTransactions();
-    updateStoreButtons();
-}
-
-/* =========================================
-   LEADERBOARD
-   ========================================= */
-
-function getLeaderboard() {
-    const allPlayers = [
-        ...demoPlayers,
-        {
-            name: state.username,
-            xp: state.xp,
-            wins: state.wins,
-            isMe: true
-        }
-    ];
-
-    const uniquePlayers = allPlayers.filter(
-        (player, index, array) =>
-            array.findIndex(p => p.name === player.name) === index
-    );
-
-    return uniquePlayers.sort((a, b) => b.xp - a.xp);
-}
-
-function renderLeaderboard() {
-    const players = getLeaderboard();
-
-    $("leaderboardBody").innerHTML =
-        players.map((player, index) => {
-            const level = getLevelInfo(player.xp).level;
-
-            let rankClass = "";
-
-            if (index === 0) rankClass = "rank-gold";
-            if (index === 1) rankClass = "rank-silver";
-            if (index === 2) rankClass = "rank-bronze";
-
-            return `
-                <tr>
-                    <td class="${rankClass}">#${index + 1}</td>
-                    <td>
-                        ${escapeHTML(player.name)}
-                        ${player.isMe ? "(شما)" : ""}
-                    </td>
-                    <td>${formatNumber(level)}</td>
-                    <td>${formatNumber(player.xp)}</td>
-                    <td>${formatNumber(player.wins)}</td>
-                </tr>
-            `;
-        }).join("");
-
-    $("homeLeaderboard").innerHTML =
-        players.slice(0, 4).map((player, index) => `
-            <div class="leader-row">
-                <div class="rank-number">${index + 1}</div>
-                <div class="leader-name">
-                    ${escapeHTML(player.name)}
-                    ${player.isMe ? "(شما)" : ""}
-                </div>
-                <div class="leader-xp">
-                    ${formatNumber(player.xp)} XP
-                </div>
-            </div>
-        `).join("");
-}
-
-/* =========================================
-   GAME ENTRY
-   ========================================= */
-
-const gameNames = {
-    rps: "سنگ، کاغذ، قیچی",
-    tictactoe: "دوز",
-    number: "حدس عدد"
-};
-
-function enterGame(game) {
-    if (!gameNames[game]) return;
-
-    if (state.coins < ENTRY_FEE) {
-        showToast("سکه کافی نداری! اول سکه جمع کن.");
-        openPage("store");
-        return;
-    }
-
-    const confirmed = confirm(
-        `ورود به بازی ${gameNames[game]} هزینه ۵۰ سکه دارد.\nآیا وارد بازی می‌شوی؟`
-    );
-
-    if (!confirmed) return;
-
-    state.coins -= ENTRY_FEE;
-
-    saveState();
-    updateUI();
-
-    playSound(450);
-
-    if (game === "rps") {
-        startRPS();
-    } else if (game === "tictactoe") {
-        startTicTacToe();
-    } else if (game === "number") {
-        startNumberGame();
-    }
-}
-
-document.querySelectorAll("[data-game]").forEach(button => {
-    button.addEventListener("click", () => {
-        enterGame(button.dataset.game);
-    });
-});
-
-/* =========================================
-   GAME MODAL
-   ========================================= */
-
-function openGameModal() {
-    $("gameModal").classList.add("show");
-    document.body.style.overflow = "hidden";
-}
-
-function closeGameModal() {
-    clearInterval(rpsTimer);
-    $("gameModal").classList.remove("show");
-    document.body.style.overflow = "";
-}
-
-$("closeModal").addEventListener("click", closeGameModal);
-
-$("gameModal").addEventListener("click", event => {
-    if (event.target === $("gameModal")) {
-        closeGameModal();
-    }
-});
-
-document.addEventListener("keydown", event => {
-    if (
-        event.key === "Escape" &&
-        $("gameModal").classList.contains("show")
-    ) {
-        closeGameModal();
-    }
-});
-
-/* =========================================
-   MATCH RESULT
-   ========================================= */
-
-function finishMatch(result, rewardPoints = 0) {
-    state.matches++;
-
-    if (result === "win") {
-        state.wins++;
-        state.xp += 30;
-    } else if (result === "loss") {
-        state.losses++;
-        state.xp += 5;
-    } else {
-        state.draws++;
-        state.xp += 10;
-    }
-
-    state.points += rewardPoints;
-
-    // Prevent negative main points.
-    state.points = Math.max(0, state.points);
-
-    saveState();
-    updateUI();
-}
-
-/* =========================================
-   ROCK PAPER SCISSORS
-   10 ROUNDS / 30 SECONDS
-   ========================================= */
-
-const moves = {
-    rock: {
-        name: "سنگ",
-        emoji: "✊"
-    },
-    paper: {
-        name: "کاغذ",
-        emoji: "✋"
-    },
-    scissors: {
-        name: "قیچی",
-        emoji: "✌"
-    }
-};
-
-let rpsRound = 1;
-let rpsPoints = INITIAL_GAME_POINTS;
-let rpsWins = 0;
-let rpsLosses = 0;
-let rpsDraws = 0;
-let rpsTime = 30;
-let rpsTimer = null;
-let rpsLocked = false;
-
-function startRPS() {
-    clearInterval(rpsTimer);
-
-    rpsRound = 1;
-    rpsPoints = INITIAL_GAME_POINTS;
-
-    rpsWins = 0;
-    rpsLosses = 0;
-    rpsDraws = 0;
-
-    rpsTime = 30;
-    rpsLocked = false;
-
-    openGameModal();
-    renderRPS();
-}
-
-function renderRPS() {
-    clearInterval(rpsTimer);
-
-    rpsTime = 30;
-    rpsLocked = false;
-
-    $("gameModalContent").innerHTML = `
-        <div class="eyebrow" style="text-align:center">
-            DUEL ARENA CHAMPIONSHIP
-        </div>
-
-        <h2 class="modal-title">سنگ، کاغذ، قیچی</h2>
-
-        <div class="round-header">
-            <div>
-                <strong>راند ${rpsRound} از ۱۰</strong>
-                <p style="color:#8888a6;margin-top:5px">
-                    بازیکن: ${escapeHTML(state.username)}
-                </p>
-            </div>
-            <div class="timer-circle" id="rpsTimer">۳۰</div>
-        </div>
-
-        <div class="progress-track">
-            <div class="progress-fill"
-                style="width:${(rpsRound / 10) * 100}%">
-            </div>
-        </div>
-
-        <div class="match-score">
-            <div>
-                <small>امتیاز فعلی مسابقه</small>
-                <strong id="rpsPoints">${rpsPoints}</strong>
-            </div>
-            <div>
-                <small>برد</small>
-                <strong>${rpsWins}</strong>
-            </div>
-            <div>
-                <small>باخت</small>
-                <strong>${rpsLosses}</strong>
-            </div>
-            <div>
-                <small>مساوی</small>
-                <strong>${rpsDraws}</strong>
-            </div>
-        </div>
-
-        <div class="game-versus">
-            <div>
-                <div style="font-size:38px">👤</div>
-                <h3>تو</h3>
-                <span>${escapeHTML(state.username)}</span>
-            </div>
-
-            <div class="vs-text">VS</div>
-
-            <div>
-                <div style="font-size:38px">🤖</div>
-                <h3>حریف</h3>
-                <span>CPU PLAYER</span>
-            </div>
-        </div>
-
-        <p class="game-status" id="rpsStatus">
-            حرکتت رو قبل از تمام شدن زمان انتخاب کن.
-        </p>
-
-        <div class="move-options">
-            <button class="move-btn" data-move="rock">
-                ✊<small>سنگ</small>
-            </button>
-            <button class="move-btn" data-move="paper">
-                ✋<small>کاغذ</small>
-            </button>
-            <button class="move-btn" data-move="scissors">
-                ✌<small>قیچی</small>
-            </button>
-        </div>
-
-        <p style="text-align:center;color:#8888a6;font-size:10px">
-            برد: ۱۴+ امتیاز | باخت: ۲۰- امتیاز | مساوی: بدون تغییر
-        </p>
-    `;
-
-    document.querySelectorAll("[data-move]").forEach(button => {
-        button.addEventListener("click", () => {
-            playRPS(button.dataset.move);
-        });
-    });
-
-    startRPSTimer();
-}
-
-function startRPSTimer() {
-    clearInterval(rpsTimer);
-
-    rpsTime = 30;
-
-    rpsTimer = setInterval(() => {
-        if (rpsLocked) return;
-
-        rpsTime--;
-
-        const timer = $("rpsTimer");
-
-        if (!timer) {
-            clearInterval(rpsTimer);
-            return;
-        }
-
-        timer.textContent = formatNumber(rpsTime);
-
-        if (rpsTime <= 10) {
-            timer.classList.add("danger");
-        }
-
-        if (rpsTime <= 0) {
-            clearInterval(rpsTimer);
-            rpsLocked = true;
-
-            playSound(200);
-
-            finishRPSRound(null, true);
-        }
-    }, 1000);
-}
-
-function getRPSResult(playerMove, cpuMove) {
-    if (playerMove === cpuMove) return "draw";
-
-    if (
-        (playerMove === "rock" && cpuMove === "scissors") ||
-        (playerMove === "paper" && cpuMove === "rock") ||
-        (playerMove === "scissors" && cpuMove === "paper")
-    ) {
-        return "win";
-    }
-
-    return "loss";
-}
-
-function playRPS(playerMove) {
-    if (rpsLocked) return;
-
-    rpsLocked = true;
-
-    clearInterval(rpsTimer);
-
-    const options = Object.keys(moves);
-
-    const cpuMove = options[
-        Math.floor(Math.random() * options.length)
-    ];
-
-    const result = getRPSResult(playerMove, cpuMove);
-
-    finishRPSRound(result, false, playerMove, cpuMove);
-}
-
-function finishRPSRound(result, timeout = false, playerMove = null, cpuMove = null) {
-    if (timeout) {
-        result = "loss";
-    }
-
-    let resultText = "";
-    let reward = 0;
-
-    if (result === "win") {
-        reward = 14;
-        rpsPoints += 14;
-        rpsWins++;
-        resultText = "تو برنده این راند شدی! 🏆";
-        playSound(700);
-
-    } else if (result === "loss") {
-        reward = -20;
-        rpsPoints -= 20;
-        rpsLosses++;
-        resultText = timeout
-            ? "زمان تمام شد! این راند رو باختی."
-            : "حریف برنده این راند شد!";
-        playSound(250);
-
-    } else {
-        rpsDraws++;
-        resultText = "این راند مساوی شد!";
-        playSound(500);
-    }
-
-    if (rpsPoints < 0) rpsPoints = 0;
-
-    if (timeout) {
-        showRPSRoundResult(resultText, reward, null, null);
-    } else {
-        showRPSRoundResult(resultText, reward, playerMove, cpuMove);
-    }
-
-    if (rpsPoints <= 0) {
-        setTimeout(() => {
-            endRPS(false);
-        }, 1300);
-
-        return;
-    }
-
-    if (rpsRound >= 10) {
-        setTimeout(() => {
-            endRPS(true);
-        }, 1300);
-
-        return;
-    }
-
-    rpsRound++;
-
-    setTimeout(() => {
-        if ($("gameModal").classList.contains("show")) {
-            renderRPS();
-        }
-    }, 1500);
-}
-
-function showRPSRoundResult(message, reward, playerMove, cpuMove) {
-    const status = $("rpsStatus");
-
-    if (!status) return;
-
-    let detail = "";
-
-    if (playerMove && cpuMove) {
-        detail = `
-            <div style="margin-top:12px">
-                انتخاب تو:
-                ${moves[playerMove].emoji} ${moves[playerMove].name}
-                <br>
-                انتخاب حریف:
-                ${moves[cpuMove].emoji} ${moves[cpuMove].name}
-            </div>
-        `;
-    }
-
-    const rewardText = reward > 0
-        ? `+${reward} امتیاز`
-        : reward < 0
-            ? `${reward} امتیاز`
-            : "بدون تغییر امتیاز";
-
-    status.innerHTML = `
-        <strong>${message}</strong>
-        ${detail}
-        <div class="reward-text">${rewardText}</div>
-        <p style="margin-top:8px">امتیاز مسابقه: ${rpsPoints}</p>
-    `;
-
-    const points = $("rpsPoints");
-
-    if (points) {
-        points.textContent = formatNumber(rpsPoints);
-    }
-
-    document.querySelectorAll("[data-move]").forEach(button => {
-        button.disabled = true;
-    });
-}
-
-function endRPS(completed) {
-    clearInterval(rpsTimer);
-
-    if (completed) {
-        // Transfer remaining match points to the main account.
-        state.points += rpsPoints;
-
-        finishMatch(
-            rpsWins > rpsLosses
-                ? "win"
-                : rpsWins < rpsLosses
-                    ? "loss"
-                    : "draw"
-        );
-
-        // finishMatch adds statistics and XP.
-        // Match points were already transferred.
-        saveState();
-        updateUI();
-
-        $("gameModalContent").innerHTML = `
-            <div class="result-message">
-                <div style="font-size:55px">🏆</div>
-                <h2>مسابقه به پایان رسید!</h2>
-                <p>تو هر ۱۰ راند رو به پایان رسوندی.</p>
-                <p>بردها: ${rpsWins}</p>
-                <p>باخت‌ها: ${rpsLosses}</p>
-                <p>مساوی‌ها: ${rpsDraws}</p>
-                <div class="reward-text">
-                    ${formatNumber(rpsPoints)} امتیاز به حساب اصلی اضافه شد!
-                </div>
-            </div>
-            <button class="primary-btn play-again" id="rpsAgain">
-                بازی دوباره (۵۰ سکه)
-            </button>
-            <button class="secondary-btn play-again" id="rpsClose">
-                خروج
-            </button>
-        `;
-
-    } else {
-        // No points transfer when the player loses all match points.
-        finishMatch("loss", 0);
-
-        $("gameModalContent").innerHTML = `
-            <div class="result-message">
-                <div style="font-size:55px">⚔️</div>
-                <h2>امتیاز مسابقه تمام شد!</h2>
-                <p>این بار نتونستی مسابقه رو کامل کنی.</p>
-                <p>بردها: ${rpsWins}</p>
-                <p>باخت‌ها: ${rpsLosses}</p>
-                <div class="reward-text">
-                    برای ورود دوباره باید ۵۰ سکه پرداخت کنی.
-                </div>
-            </div>
-            <button class="primary-btn play-again" id="rpsAgain">
-                تلاش دوباره (۵۰ سکه)
-            </button>
-            <button class="secondary-btn play-again" id="rpsClose">
-                خروج
-            </button>
-        `;
-    }
-
-    $("rpsAgain").addEventListener("click", () => {
-        closeGameModal();
-        enterGame("rps");
-    });
-
-    $("rpsClose").addEventListener("click", closeGameModal);
-}
-
-/* =========================================
-   TIC TAC TOE
-   ========================================= */
-
-let tttBoard = [];
-let tttFinished = false;
-
-function startTicTacToe() {
-    tttBoard = Array(9).fill("");
-    tttFinished = false;
-
-    openGameModal();
-    renderTicTacToe();
-}
-
-function renderTicTacToe() {
-    $("gameModalContent").innerHTML = `
-        <div class="eyebrow" style="text-align:center">
-            STRATEGY GAME
-        </div>
-
-        <h2 class="modal-title">بازی دوز</h2>
-
-        <p class="game-status" id="tttStatus">
-            تو X هستی. حرکتت رو انتخاب کن.
-        </p>
-
-        <div class="ttt-board">
-            ${tttBoard.map((cell, index) => `
-                <button class="ttt-cell"
-                    data-cell="${index}"
-                    ${cell || tttFinished ? "disabled" : ""}>
-                    ${cell}
-                </button>
-            `).join("")}
-        </div>
-
-        <button class="primary-btn play-again" id="tttRestart">
-            شروع دوباره
-        </button>
-
-        <button class="secondary-btn play-again" id="tttExit">
-            خروج
-        </button>
-    `;
-
-    document.querySelectorAll("[data-cell]").forEach(button => {
-        button.addEventListener("click", () => {
-            playerTTTMove(Number(button.dataset.cell));
-        });
-    });
-
-    $("tttRestart").addEventListener("click", startTicTacToe);
-    $("tttExit").addEventListener("click", closeGameModal);
-}
-
-function checkTTTWinner(board) {
-    const lines = [
-        [0,1,2], [3,4,5], [6,7,8],
-        [0,3,6], [1,4,7], [2,5,8],
-        [0,4,8], [2,4,6]
-    ];
-
-    for (const [a,b,c] of lines) {
-        if (
-            board[a] &&
-            board[a] === board[b] &&
-            board[a] === board[c]
-        ) {
-            return board[a];
-        }
-    }
-
-    if (board.every(cell => cell !== "")) {
-        return "draw";
-    }
-
-    return null;
-}
-
-function playerTTTMove(index) {
-    if (tttFinished || tttBoard[index]) return;
-
-    tttBoard[index] = "X";
-
-    let winner = checkTTTWinner(tttBoard);
-
-    if (winner) {
-        finishTTT(winner);
-        return;
-    }
-
-    const available = tttBoard
-        .map((cell, index) => cell === "" ? index : -1)
-        .filter(index => index !== -1);
-
-    if (available.length) {
-        const cpuChoice = available[
-            Math.floor(Math.random() * available.length)
-        ];
-
-        tttBoard[cpuChoice] = "O";
-    }
-
-    winner = checkTTTWinner(tttBoard);
-
-    if (winner) {
-        finishTTT(winner);
-        return;
-    }
-
-    renderTicTacToe();
-}
-
-function finishTTT(winner) {
-    tttFinished = true;
-
-    let result;
-    let message;
-    let points = 0;
-
-    if (winner === "X") {
-        result = "win";
-        points = 14;
-        message = "تبریک! تو برنده شدی!";
-    } else if (winner === "O") {
-        result = "loss";
-        points = -20;
-        message = "کامپیوتر برنده شد!";
-    } else {
-        result = "draw";
-        message = "بازی مساوی شد!";
-    }
-
-    finishMatch(result, points);
-
-    renderTicTacToe();
-
-    $("tttStatus").textContent =
-        message + " امتیاز: " +
-        (points > 0 ? "+" : "") + points;
-
-    playSound(winner === "X" ? 700 : 300);
-}
-
-/* =========================================
-   NUMBER GUESS GAME
-   ========================================= */
-
-let secretNumber = 0;
-let numberAttempts = 0;
-let numberFinished = false;
-
-function startNumberGame() {
-    secretNumber = Math.floor(Math.random() * 20) + 1;
-    numberAttempts = 5;
-    numberFinished = false;
-
-    openGameModal();
-    renderNumberGame();
-}
-
-function renderNumberGame(message = "یک عدد بین ۱ تا ۲۰ حدس بزن.") {
-    $("gameModalContent").innerHTML = `
-        <div class="eyebrow" style="text-align:center">NUMBER CHALLENGE</div>
-
-        <h2 class="modal-title">حدس عدد</h2>
-
-        <p class="game-status" id="numberStatus">${message}</p>
-
-        <div class="number-input">
-            <input type="number" id="numberGuess"
-                min="1" max="20"
-                placeholder="عدد مورد نظر">
-
-            <button class="primary-btn" id="guessButton">
-                ثبت حدس
-            </button>
-        </div>
-
-        <p class="game-status">
-            فرصت‌های باقی‌مانده:
-            <strong>${numberAttempts}</strong>
-        </p>
-
-        <button class="secondary-btn play-again" id="numberExit">
-            خروج
-        </button>
-    `;
-
-    $("guessButton").addEventListener("click", submitGuess);
-
-    $("numberGuess").addEventListener("keydown", event => {
-        if (event.key === "Enter") submitGuess();
-    });
-
-    $("numberExit").addEventListener("click", closeGameModal);
-}
-
-function submitGuess() {
-    if (numberFinished) return;
-
-    const input = $("numberGuess");
-    const guess = Number(input.value);
-
-    if (!Number.isInteger(guess) || guess < 1 || guess > 20) {
-        showToast("یک عدد صحیح بین ۱ تا ۲۰ وارد کن.");
-        return;
-    }
-
-    numberAttempts--;
-
-    if (guess === secretNumber) {
-        numberFinished = true;
-
-        finishMatch("win", 14);
-
-        $("gameModalContent").innerHTML = `
-            <div class="result-message">
-                <div style="font-size:50px">🎉</div>
-                <h2>آفرین! عدد رو پیدا کردی.</h2>
-                <p>عدد مخفی ${secretNumber} بود.</p>
-                <div class="reward-text">۱۴ امتیاز دریافت کردی!</div>
-            </div>
-            <button class="primary-btn play-again" id="numberAgain">
-                بازی دوباره (۵۰ سکه)
-            </button>
-            <button class="secondary-btn play-again" id="numberClose">
-                خروج
-            </button>
-        `;
-
-        $("numberAgain").addEventListener("click", () => {
-            closeGameModal();
-            enterGame("number");
-        });
-
-        $("numberClose").addEventListener("click", closeGameModal);
-
-        return;
-    }
-
-    if (numberAttempts <= 0) {
-        numberFinished = true;
-
-        finishMatch("loss", -20);
-
-        $("gameModalContent").innerHTML = `
-            <div class="result-message">
-                <div style="font-size:50px">😕</div>
-                <h2>فرصت‌ها تموم شد!</h2>
-                <p>عدد مخفی ${secretNumber} بود.</p>
-                <div class="reward-text">۲۰ امتیاز از دست دادی.</div>
-            </div>
-            <button class="primary-btn play-again" id="numberAgain">
-                تلاش دوباره (۵۰ سکه)
-            </button>
-            <button class="secondary-btn play-again" id="numberClose">
-                خروج
-            </button>
-        `;
-
-        $("numberAgain").addEventListener("click", () => {
-            closeGameModal();
-            enterGame("number");
-        });
-
-        $("numberClose").addEventListener("click", closeGameModal);
-
-        return;
-    }
-
-    const hint = guess < secretNumber
-        ? "عدد مخفی بزرگ‌تره!"
-        : "عدد مخفی کوچک‌تره!";
-
-    renderNumberGame(hint);
-}
-
-/* =========================================
-   STORE
-   ========================================= */
-
-function buyItem(itemId) {
-    const item = items[itemId];
-
-    if (!item) return;
-
-    if (state.inventory.includes(itemId)) {
-        showToast("این آیتم رو قبلاً خریدی!");
-        return;
-    }
-
-    if (state.coins < item.price) {
-        showToast("موجودی سکه‌هات کافی نیست!");
-        return;
-    }
-
-    state.coins -= item.price;
-    state.inventory.push(itemId);
-
-    addTransaction(
-        "خرید " + item.name,
-        -item.price,
-        "خرید آیتم ظاهری"
-    );
-
-    saveState();
-    updateUI();
-
-    playSound(650);
-    showToast("آیتم با موفقیت خریداری شد!");
-}
-
-function buyCoinPack(packId) {
-    const pack = coinPackages[packId];
-
-    if (!pack) return;
-
-    const confirmed = confirm(
-        `خرید آزمایشی بسته ${formatNumber(pack.coins)} سکه با قیمت ${pack.price}؟\n\nدر این نسخه هیچ پرداخت واقعی انجام نمی‌شود.`
-    );
-
-    if (!confirmed) return;
-
-    state.coins += pack.coins;
-
-    addTransaction(
-        `بسته ${pack.coins} سکه`,
-        pack.coins,
-        "خرید آزمایشی بدون پرداخت واقعی"
-    );
-
-    saveState();
-    updateUI();
-
-    showToast("سکه‌های آزمایشی به حسابت اضافه شدند! 🪙");
-}
-
-document.querySelectorAll("[data-item]").forEach(button => {
-    button.addEventListener("click", () => {
-        buyItem(button.dataset.item);
-    });
-});
-
-document.querySelectorAll("[data-pack]").forEach(button => {
-    button.addEventListener("click", () => {
-        buyCoinPack(button.dataset.pack);
-    });
-});
-
-function updateStoreButtons() {
-    document.querySelectorAll("[data-item]").forEach(button => {
-        const itemId = button.dataset.item;
-        const owned = state.inventory.includes(itemId);
-
-        button.textContent = owned
-            ? "خریداری شده ✓"
-            : "خرید";
-
-        button.disabled = owned;
-    });
-}
-
-/* =========================================
-   WALLET
-   ========================================= */
-
-function renderTransactions() {
-    const list = $("transactionList");
-
-    if (!state.transactions.length) {
-        list.innerHTML = `
-            <p class="empty-message">
-                هنوز خریدی ثبت نشده است.
-            </p>
-        `;
-        return;
-    }
-
-    list.innerHTML = state.transactions.map(transaction => `
-        <div class="transaction-row">
-            <div>
-                <strong>${escapeHTML(transaction.title)}</strong>
-                <div style="color:#77778f;font-size:10px;margin-top:6px">
-                    ${escapeHTML(transaction.date)}
-                </div>
-                <div style="color:#77778f;font-size:9px;margin-top:3px">
-                    ${escapeHTML(transaction.description || "")}
-                </div>
-            </div>
-
-            <strong class="${transaction.amount >= 0
-                ? "transaction-positive" : ""}">
-                ${transaction.amount > 0 ? "+" : ""}
-                ${formatNumber(transaction.amount)} 🪙
-            </strong>
-        </div>
-    `).join("");
-}
-
-$("calculateConversion").addEventListener("click", calculateConversion);
-
-function calculateConversion() {
-    const amount = Number($("convertAmount").value);
-
-    if (
-        !Number.isInteger(amount) ||
-        amount < 100 ||
-        amount % 100 !== 0
-    ) {
-        showToast("مقدار امتیاز باید مضربی از ۱۰۰ باشد.");
-        return;
-    }
-
-    const result = amount / 100 * 5000;
-
-    $("conversionResult").textContent =
-        formatNumber(result) + " تومان";
-}
-
-document.querySelectorAll("[data-wallet]").forEach(button => {
-    button.addEventListener("click", () => {
-        const action = button.dataset.wallet;
-
-        if (action === "deposit") {
-            openPage("store");
-            showToast("برای افزایش موجودی وارد فروشگاه شو.");
-        }
-
-        if (action === "withdraw") {
-            showToast("برداشت واقعی در نسخه آنلاین پیاده‌سازی می‌شود.");
-        }
-
-        if (action === "convert") {
-            $("convertAmount").focus();
-            $("convertAmount").scrollIntoView({
-                behavior: "smooth",
-                block: "center"
-            });
-
-            showToast("مقدار امتیاز رو وارد کن و محاسبه رو بزن.");
-        }
-    });
-});
-
-/* =========================================
-   USER SETTINGS
-   ========================================= */
-
-$("saveUsername").addEventListener("click", () => {
-    const newName = $("usernameInput").value.trim();
-
-    if (newName.length < 3) {
-        showToast("نام کاربری باید حداقل ۳ کاراکتر باشد.");
-        return;
-    }
-
-    if (newName.length > 18) {
-        showToast("نام کاربری نباید بیشتر از ۱۸ کاراکتر باشد.");
-        return;
-    }
-
-    state.username = newName;
-
-    saveState();
-    updateUI();
-
-    showToast("نام کاربری تغییر کرد!");
-});
-
-$("soundToggle").addEventListener("change", event => {
-    state.sound = event.target.checked;
-    saveState();
-    showToast("تنظیمات صدا ذخیره شد.");
-});
-
-$("animationToggle").addEventListener("change", event => {
-    state.animations = event.target.checked;
-
-    document.body.style.setProperty(
-        "--animation-duration",
-        state.animations ? ".3s" : "0s"
-    );
-
-    saveState();
-    showToast("تنظیمات انیمیشن ذخیره شد.");
-});
-
-$("resetData").addEventListener("click", () => {
-    const confirmed = confirm(
-        "تمام سکه‌ها، امتیازها، خریدها و اطلاعات آزمایشی پاک شوند؟"
-    );
-
-    if (!confirmed) return;
-
-    clearInterval(rpsTimer);
-
-    state = { ...defaultState };
-
-    saveState();
-    updateUI();
-
-    $("usernameInput").value = state.username;
-
-    showToast("اطلاعات آزمایشی بازنشانی شد.");
-});
-
-/* =========================================
-   INITIALIZATION
-   ========================================= */
-
-function initializeApp() {
-    updateUI();
-
-    $("usernameInput").value = state.username;
-
-    $("soundToggle").checked = state.sound;
-    $("animationToggle").checked = state.animations;
-
-    console.log("DUEL ARENA OFFLINE V2.0 READY");
-}
-
-initializeApp();
+  }
+  function finishGame(result,gameName){
+    if(!activeGame||activeGame.finished)return;activeGame.finished=true;
+    const points=result==="برد"?14:result==="باخت"?-20:3,coins=result==="برد"?90:result==="مساوی"?20:0,xp=result==="برد"?35:result==="مساوی"?12:5;
+    recordMatch(gameName,result,points,coins,xp);
+    $("#gameContent").innerHTML=`<div class="game-message"><div style="font-size:48px">${result==="برد"?"🏆":result==="باخت"?"💫":"🤝"}</div><h3>${result==="برد"?"آفرین! برنده شدی":result==="باخت"?"این بار نشد!":"بازی مساوی شد"}</h3><p>امتیاز: ${points>=0?"+":""}${points} • سکه: +${coins} • XP: +${xp}</p></div><button class="btn primary full" id="finishClose">بازگشت</button>`;
+    $("#finishClose").onclick=()=>{closeModal("gameModal");activeGame=null;};
+  }
+  function rpsPick(pick){
+    const g=activeGame,opts=["rock","paper","scissors"];let opp;
+    const d=difficulty();if(d==="hard"&&Math.random()<.58){opp=({rock:"paper",paper:"scissors",scissors:"rock"})[pick];}
+    else if(d==="easy"&&Math.random()<.58){opp=({rock:"scissors",paper:"rock",scissors:"paper"})[pick];}
+    else opp=opts[Math.floor(Math.random()*3)];
+    let result=pick===opp?"مساوی":({rock:"scissors",paper:"rock",scissors:"paper"})[pick]===opp?"برد":"باخت";
+    if(result==="برد")g.player++;if(result==="باخت")g.opponent++;
+    $("#roundMessage").textContent=`تو: ${pick} | حریف: ${opp} • ${result}`;
+    g.round++;if(g.round>=10){finishGame(g.player>g.opponent?"برد":g.player<g.opponent?"باخت":"مساوی","سنگ، کاغذ، قیچی");}
+    else setTimeout(()=>{if(activeGame&&!g.finished)renderGame();},650);
+    sound(result==="برد"?660:result==="باخت"?180:420);
+  }
+  function winner(board,mark){const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];return lines.some(l=>l.every(i=>board[i]===mark));}
+  function tttMove(i){
+    const g=activeGame;if(g.board[i]||g.finished)return;g.board[i]="X";
+    if(winner(g.board,"X"))return finishGame("برد","دوز");
+    if(g.board.every(Boolean))return finishGame("مساوی","دوز");
+    let empty=g.board.map((v,i)=>v?null:i).filter(v=>v!==null),move;
+    if(difficulty()==="hard"){move=empty.find(i=>{let b=[...g.board];b[i]="O";return winner(b,"O");});if(move===undefined)move=empty.find(i=>{let b=[...g.board];b[i]="X";return winner(b,"X");});}
+    if(move===undefined)move=empty[Math.floor(Math.random()*empty.length)];
+    g.board[move]="O";
+    if(winner(g.board,"O"))return finishGame("باخت","دوز");
+    if(g.board.every(Boolean))return finishGame("مساوی","دوز");
+    renderGame();
+  }
+  function guessSubmit(){
+    const g=activeGame,input=$("#guessInput"),n=Number(input.value),max=difficulty()==="hard"?4:difficulty()==="easy"?8:6;
+    if(!Number.isInteger(n)||n<1||n>20)return toast("عدد صحیح بین ۱ تا ۲۰ وارد کن.");
+    g.tries++;if(n===g.target)return finishGame("برد","حدس عدد");
+    if(g.tries>=max)return finishGame("باخت","حدس عدد");
+    $("#roundMessage").textContent=`${n<g.target?"عدد مخفی بزرگ‌تر است.":"عدد مخفی کوچک‌تر است."} تلاش ${g.tries} از ${max}`;
+    input.value="";
+  }
+  function openModal(id){$("#"+id).classList.add("open");$("#"+id).setAttribute("aria-hidden","false");}
+  function closeModal(id){$("#"+id).classList.remove("open");$("#"+id).setAttribute("aria-hidden","true");}
+  function spin(){
+    if(state.lastSpin===today())return toast("گردونه را امروز چرخانده‌ای؛ فردا دوباره امتحان کن.");
+    state.lastSpin=today();const wheel=$("#wheel");wheel.classList.remove("spinning");void wheel.offsetWidth;wheel.classList.add("spinning");
+    const prizes=[{coins:40,xp:10},{coins:70,xp:15},{coins:100,xp:20},{coins:150,xp:25},{coins:250,xp:35}];
+    const prize=prizes[Math.floor(Math.random()*prizes.length)];
+    $("#spinBtn").disabled=true;$("#spinStatus").textContent="گردونه در حال چرخش...";
+    setTimeout(()=>{addCoins(prize.coins);addXP(prize.xp);$("#spinStatus").textContent=`جایزه تو: ${prize.coins} سکه و ${prize.xp} XP`;$("#spinBtn").disabled=false;save();render();sound(750);},1000);
+    save();
+  }
+  function openChest(){
+    if(state.chestKeys<1)return toast("برای صندوق، ابتدا یک مأموریت را کامل کن و کلید بگیر.");
+    state.chestKeys--;const prizes=[{coins:100,xp:20},{coins:160,xp:30},{coins:220,xp:40}];const p=prizes[Math.floor(Math.random()*prizes.length)];
+    addCoins(p.coins);addXP(p.xp);save();render();toast(`صندوق باز شد: ${p.coins} سکه و ${p.xp} XP دریافت کردی.`);
+  }
+  function sound(freq=440){
+    if(!state.profile.sfx)return;try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();osc.frequency.value=freq;osc.type="sine";gain.gain.setValueAtTime(.08,audioCtx.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.18);osc.connect(gain);gain.connect(audioCtx.destination);osc.start();osc.stop(audioCtx.currentTime+.18);}catch(e){}
+  }
+  function toggleMusic(on){
+    state.profile.music=on;if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
+    if(on){let notes=[261.6,329.6,392,329.6],i=0;musicTimer=setInterval(()=>{if(state.profile.music){const was=state.profile.sfx;state.profile.sfx=true;sound(notes[i++%notes.length]);state.profile.sfx=was;}},850);}
+    save();
+  }
+  function bind(){
+    $$(".tab").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.tab)));
+    $$("[data-go]").forEach(b=>b.addEventListener("click",()=>switchTab(b.dataset.go)));
+    $$("[data-game]").forEach(b=>b.addEventListener("click",()=>startGame(b.dataset.game)));
+    $$("[data-close]").forEach(b=>b.addEventListener("click",()=>closeModal(b.dataset.close)));
+    $("#helpBtn").onclick=()=>openModal("helpModal");
+    $("#soundToggle").onclick=()=>{state.profile.sfx=!state.profile.sfx;save();render();toast(state.profile.sfx?"صدا روشن شد":"صدا خاموش شد");};
+    $("#refreshMissions").onclick=()=>{if(state.lastMissionDate!==today()){state.lastMissionDate=today();state.claimedMissions=[];state.missionProgress={matches:0,wins:0,games:[]};save();render();toast("مأموریت‌های روزانه تازه شدند.");}else toast("مأموریت‌ها امروز فعال هستند.");};
+    $("#missionsList").addEventListener("click",e=>{const b=e.target.closest("[data-claim]");if(b)claimMission(b.dataset.claim);});
+    $("#spinBtn").onclick=spin;$("#openChestBtn").onclick=openChest;
+    $("#storeList").addEventListener("click",e=>{const b=e.target.closest("[data-buy]");if(!b)return;const items={avatarFox:{price:180,avatar:"🦊"},avatarStar:{price:220,avatar:"🌟"},frameIce:{price:250,frame:"ice"},frameGold:{price:350,frame:"gold"}};const item=items[b.dataset.buy];if(state.coins<item.price)return toast("سکه کافی نیست.");state.coins-=item.price;if(item.avatar)state.profile.avatar=item.avatar;if(item.frame)state.profile.frame=item.frame;save();render();toast("آیتم با موفقیت فعال شد.");});
+    $("#avatarChoices").addEventListener("click",e=>{const b=e.target.closest("[data-avatar]");if(b){state.profile.avatar=b.dataset.avatar;render();}});
+    $("#frameChoices").addEventListener("click",e=>{const b=e.target.closest("[data-frame]");if(b){state.profile.frame=b.dataset.frame;render();}});
+    $("#saveProfileBtn").onclick=()=>{state.profile.name=$("#nameInput").value.trim().slice(0,18)||"قهرمان میدان";state.profile.theme=$("#themeSelect").value;save();render();toast("پروفایل ذخیره شد.");};
+    $("#effectsToggle").onchange=e=>{state.profile.effects=e.target.checked;save();};
+    $("#musicToggle").onchange=e=>toggleMusic(e.target.checked);
+    $("#sfxToggle").onchange=e=>{state.profile.sfx=e.target.checked;save();};
+    $("#motionToggle").onchange=e=>{state.profile.reduceMotion=e.target.checked;save();applyTheme();};
+    $$('input[name="difficulty"]').forEach(r=>r.onchange=()=>{state.settings.difficulty=r.value;save();});
+    $("#gameContent").addEventListener("click",e=>{const r=e.target.closest("[data-rps]");if(r&&activeGame?.type==="rps")rpsPick(r.dataset.rps);const cell=e.target.closest("[data-cell]");if(cell&&activeGame?.type==="ttt")tttMove(Number(cell.dataset.cell));if(e.target.id==="newBoard"){activeGame.board=Array(9).fill("");renderGame();}if(e.target.id==="guessBtn")guessSubmit();});
+    $("#gameContent").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id==="guessInput")guessSubmit();});
+    $("#exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="duel-arena-backup.json";a.click();URL.revokeObjectURL(url);toast("فایل پشتیبان آماده شد.");};
+    $("#importInput").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{const data=JSON.parse(await file.text());if(!data||typeof data.coins!=="number"||!data.profile)throw new Error();state={...defaultState(),...data,profile:{...defaultState().profile,...data.profile}};save();render();toast("پشتیبان بازیابی شد.");}catch(err){toast("فایل پشتیبان معتبر نیست.");}e.target.value="";};
+    $("#resetBtn").onclick=()=>{if(confirm("تمام پیشرفت ذخیره‌شده پاک شود؟")){state=defaultState();save();registerLogin();render();toast("بازی از نو شروع شد.");}};
+    ["gameModal","helpModal"].forEach(id=>$("#"+id).addEventListener("click",e=>{if(e.target.id===id)closeModal(id);}));
+    document.addEventListener("keydown",e=>{if(e.key==="Escape")["gameModal","helpModal"].forEach(closeModal);});
+  }
+  function switchTab(name){$$(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===name));$$(".tab-panel").forEach(p=>p.classList.toggle("active",p.id==="tab-"+name));window.scrollTo({top:document.querySelector(".tabs").offsetTop-12,behavior:state.profile.reduceMotion?"auto":"smooth"});}
+  function init(){
+    if(!state.lastMissionDate){state.lastMissionDate=today();state.missionProgress={matches:0,wins:0,games:[]};}
+    registerLogin();bind();render();
+    const diff=$(`input[name="difficulty"][value="${state.settings.difficulty}"]`);if(diff)diff.checked=true;
+    $("#spinBtn").disabled=state.lastSpin===today();if($("#spinBtn").disabled)$("#spinStatus").textContent="امروز استفاده شده است.";
+    if(!localStorage.getItem("duelArena3HelpSeen")){setTimeout(()=>openModal("helpModal"),500);localStorage.setItem("duelArena3HelpSeen","1");}
+    window.addEventListener("beforeunload",save);
+  }
+  init();
+})();
