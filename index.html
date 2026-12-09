@@ -1,0 +1,395 @@
+
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#090914">
+    <title>Duel Arena | دنیای رقابت</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <div class="brand-icon">⚔</div>
+            <div>
+                <h2>DUEL<span>ARENA</span></h2>
+                <small>THE BATTLE STARTS HERE</small>
+            </div>
+        </div>
+
+        <div class="sidebar-user">
+            <div class="avatar" id="sidebarAvatar">P</div>
+            <div class="user-info">
+                <strong id="sidebarUsername">Player_01</strong>
+                <span>سطح <b id="sidebarLevel">1</b></span>
+            </div>
+            <span class="online-dot"></span>
+        </div>
+
+        <div class="nav-label">منوی اصلی</div>
+
+        <nav class="navigation">
+            <button class="nav-item active" data-page="home">
+                <span>⌂</span> صفحه اصلی
+            </button>
+            <button class="nav-item" data-page="games">
+                <span>⚔</span> بازی‌ها
+            </button>
+            <button class="nav-item" data-page="leaderboard">
+                <span>♛</span> رتبه‌بندی
+            </button>
+            <button class="nav-item" data-page="tournaments">
+                <span>🏆</span> تورنمنت‌ها
+            </button>
+            <div class="nav-label">حساب کاربری</div>
+            <button class="nav-item" data-page="profile">
+                <span>♙</span> پروفایل من
+            </button>
+            <button class="nav-item" data-page="store">
+                <span>◇</span> فروشگاه
+            </button>
+            <button class="nav-item" data-page="wallet">
+                <span>◈</span> کیف پول
+            </button>
+            <button class="nav-item" data-page="friends">
+                <span>♧</span> دوستان
+            </button>
+            <button class="nav-item" data-page="settings">
+                <span>⚙</span> تنظیمات
+            </button>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-version">DUEL ARENA v2.0 OFFLINE</div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <header class="topbar">
+            <div class="topbar-right">
+                <button class="mobile-menu" id="mobileMenu">☰</button>
+                <h3 id="pageTitle">صفحه اصلی</h3>
+            </div>
+
+            <div class="topbar-left">
+                <div class="balance-box">
+                    <span>🪙</span>
+                    <strong id="headerCoins">1000</strong>
+                </div>
+                <div class="balance-box points-balance">
+                    <span>⭐</span>
+                    <strong id="headerPoints">0</strong>
+                </div>
+                <div class="top-avatar" id="topAvatar">P</div>
+            </div>
+        </header>
+
+        <div class="page-container">
+
+            <!-- HOME -->
+            <section class="page active" id="home">
+
+                <div class="hero-banner">
+                    <div class="hero-content">
+                        <span class="eyebrow">WELCOME TO THE ARENA</span>
+                        <h1>آماده‌ای برای <span>رقابت؟</span></h1>
+                        <p>وارد میدان شو، با دیگران رقابت کن و جایگاه خودت رو در Duel Arena پیدا کن.</p>
+                        <button class="primary-btn" data-goto="games">
+                            شروع بازی <span>←</span>
+                        </button>
+                    </div>
+                    <div class="hero-symbol">⚔</div>
+                </div>
+
+                <div class="section-heading">
+                    <div>
+                        <h2>وضعیت حساب تو</h2>
+                        <p>آمار کلی فعالیت در آکادمی رقابت</p>
+                    </div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card purple">
+                        <div class="stat-icon">⭐</div>
+                        <div><small>امتیاز کل</small><h3 id="homePoints">0</h3></div>
+                    </div>
+                    <div class="stat-card gold">
+                        <div class="stat-icon">🪙</div>
+                        <div><small>سکه‌های من</small><h3 id="homeCoins">1000</h3></div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="stat-icon">🏆</div>
+                        <div><small>تعداد بردها</small><h3 id="homeWins">0</h3></div>
+                    </div>
+                    <div class="stat-card blue">
+                        <div class="stat-icon">⚔</div>
+                        <div><small>مسابقات انجام‌شده</small><h3 id="homeMatches">0</h3></div>
+                    </div>
+                </div>
+
+                <div class="daily-card">
+                    <div class="daily-icon">🎁</div>
+                    <div class="daily-info">
+                        <h3>جایزه روزانه</h3>
+                        <p>هر روز وارد شو و ۵۰ سکه رایگان دریافت کن.</p>
+                    </div>
+                    <button class="secondary-btn" id="dailyRewardBtn">دریافت ۵۰ سکه</button>
+                </div>
+
+                <div class="section-heading">
+                    <div>
+                        <h2>بازی‌های محبوب</h2>
+                        <p>یک بازی انتخاب کن و وارد رقابت شو.</p>
+                    </div>
+                    <button class="text-btn" data-goto="games">مشاهده همه ←</button>
+                </div>
+
+                <div class="games-grid">
+
+                    <article class="game-card rps-card">
+                        <div class="game-art">
+                            <span>✌ ✋ ✊</span>
+                            <span class="popular-tag">POPULAR</span>
+                        </div>
+                        <div class="game-info">
+                            <h3>سنگ، کاغذ، قیچی</h3>
+                            <p>یک دوئل سریع و هیجان‌انگیز</p>
+                            <div class="game-footer">
+                                <span>🪙 ۵۰ سکه</span>
+                                <button class="small-play" data-game="rps">بازی کن</button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="game-card tic-card">
+                        <div class="game-art"><span>❌ ⭕</span></div>
+                        <div class="game-info">
+                            <h3>دوز</h3>
+                            <p>هوش و استراتژی خودت رو امتحان کن</p>
+                            <div class="game-footer">
+                                <span>🪙 ۵۰ سکه</span>
+                                <button class="small-play" data-game="tictactoe">بازی کن</button>
+                            </div>
+                        </div>
+                    </article>
+
+                    <article class="game-card number-card">
+                        <div class="game-art"><span>?</span></div>
+                        <div class="game-info">
+                            <h3>حدس عدد</h3>
+                            <p>عدد مخفی رو پیدا کن</p>
+                            <div class="game-footer">
+                                <span>🪙 ۵۰ سکه</span>
+                                <button class="small-play" data-game="number">بازی کن</button>
+                            </div>
+                        </div>
+                    </article>
+
+                </div>
+
+                <div class="section-heading">
+                    <div><h2>برترین بازیکنان</h2><p>رقابت برای رسیدن به قله</p></div>
+                    <button class="text-btn" data-goto="leaderboard">مشاهده رتبه‌بندی ←</button>
+                </div>
+                <div class="panel">
+                    <div id="homeLeaderboard" class="leader-list"></div>
+                </div>
+
+            </section>
+
+            <!-- GAMES -->
+            <section class="page" id="games">
+                <div class="section-heading">
+                    <div><h2>میدان بازی‌ها</h2><p>برای ورود به هر بازی ۵۰ سکه نیاز داری.</p></div>
+                </div>
+                <div class="games-grid">
+                    <article class="game-card rps-card">
+                        <div class="game-art"><span>✌ ✋ ✊</span></div>
+                        <div class="game-info">
+                            <h3>سنگ، کاغذ، قیچی</h3>
+                            <p>۱۰ راند رقابتی، هر راند ۳۰ ثانیه</p>
+                            <div class="game-footer"><span>🪙 ۵۰ سکه</span><button class="small-play" data-game="rps">ورود به بازی</button></div>
+                        </div>
+                    </article>
+                    <article class="game-card tic-card">
+                        <div class="game-art"><span>❌ ⭕</span></div>
+                        <div class="game-info">
+                            <h3>دوز</h3>
+                            <p>مقابل کامپیوتر بازی کن</p>
+                            <div class="game-footer"><span>🪙 ۵۰ سکه</span><button class="small-play" data-game="tictactoe">ورود به بازی</button></div>
+                        </div>
+                    </article>
+                    <article class="game-card number-card">
+                        <div class="game-art"><span>?</span></div>
+                        <div class="game-info">
+                            <h3>حدس عدد</h3>
+                            <p>عدد مخفی را پیدا کن</p>
+                            <div class="game-footer"><span>🪙 ۵۰ سکه</span><button class="small-play" data-game="number">ورود به بازی</button></div>
+                        </div>
+                    </article>
+                </div>
+            </section>
+
+            <!-- LEADERBOARD -->
+            <section class="page" id="leaderboard">
+                <div class="section-heading"><div><h2>جدول رتبه‌بندی</h2><p>رقابت بر اساس امتیاز کل</p></div></div>
+                <div class="panel table-wrapper">
+                    <table>
+                        <thead><tr><th>رتبه</th><th>بازیکن</th><th>سطح</th><th>امتیاز</th><th>برد</th></tr></thead>
+                        <tbody id="leaderboardBody"></tbody>
+                    </table>
+                </div>
+                <p class="notice">بازیکنان این صفحه در نسخه آفلاین نمونه هستند و کاربران واقعی آنلاین نیستند.</p>
+            </section>
+
+            <!-- TOURNAMENTS -->
+            <section class="page" id="tournaments">
+                <div class="section-heading"><div><h2>تورنمنت‌ها</h2><p>در نسخه‌های آینده رقابت‌های گروهی اضافه می‌شوند.</p></div></div>
+                <div class="empty-state"><div>🏆</div><h3>به‌زودی در میدان رقابت</h3><p>سیستم تورنمنت آنلاین در نسخه بعدی اضافه خواهد شد.</p></div>
+            </section>
+
+            <!-- PROFILE -->
+            <section class="page" id="profile">
+                <div class="profile-banner">
+                    <div class="profile-avatar" id="profileAvatar">P</div>
+                    <div>
+                        <span class="eyebrow">PLAYER PROFILE</span>
+                        <h2 id="profileUsername">Player_01</h2>
+                        <span class="level-badge" id="profileLevel">LEVEL 1</span>
+                    </div>
+                </div>
+
+                <div class="panel progress-panel">
+                    <div class="section-heading"><h3>پیشرفت سطح</h3><span id="profileProgressText">0 / 500 XP</span></div>
+                    <div class="progress-track"><div id="profileProgress" class="progress-fill"></div></div>
+                </div>
+
+                <div class="stats-grid">
+                    <div class="stat-card purple"><div><small>امتیاز کل</small><h3 id="profilePoints">0</h3></div></div>
+                    <div class="stat-card green"><div><small>بردها</small><h3 id="profileWins">0</h3></div></div>
+                    <div class="stat-card red"><div><small>باخت‌ها</small><h3 id="profileLosses">0</h3></div></div>
+                    <div class="stat-card blue"><div><small>مساوی‌ها</small><h3 id="profileDraws">0</h3></div></div>
+                </div>
+            </section>
+
+            <!-- STORE -->
+            <section class="page" id="store">
+                <div class="section-heading"><div><h2>فروشگاه Duel Arena</h2><p>سکه و آیتم‌های ظاهری تهیه کن.</p></div><div class="store-balance">🪙 <strong id="storeCoins">1000</strong></div></div>
+
+                <h3 class="subheading">بسته‌های سکه</h3>
+                <div class="coin-pack-grid">
+                    <div class="coin-pack">
+                        <div class="pack-icon">🪙</div><h3>۳۰۰ سکه</h3><p>بسته شروع</p>
+                        <strong>۴۰,۰۰۰ تومان</strong>
+                        <button class="primary-btn" data-pack="300">خرید آزمایشی</button>
+                    </div>
+                    <div class="coin-pack featured-pack">
+                        <span class="popular-tag">محبوب</span>
+                        <div class="pack-icon">💰</div><h3>۷۰۰ سکه</h3><p>بسته ویژه</p>
+                        <strong>۶۰,۰۰۰ تومان</strong>
+                        <button class="primary-btn" data-pack="700">خرید آزمایشی</button>
+                    </div>
+                    <div class="coin-pack">
+                        <div class="pack-icon">💎</div><h3>۱۰۰۰ سکه</h3><p>بسته حرفه‌ای</p>
+                        <strong>۸۵,۰۰۰ تومان</strong>
+                        <button class="primary-btn" data-pack="1000">خرید آزمایشی</button>
+                    </div>
+                </div>
+
+                <p class="notice">خریدها کاملاً آزمایشی هستند و پول واقعی دریافت نمی‌شود.</p>
+
+                <h3 class="subheading">آیتم‌های ظاهری</h3>
+                <div class="item-grid">
+                    <div class="shop-item"><div>👑</div><h3>تاج سلطنتی</h3><p>قاب خاص پروفایل</p><strong>۲۵۰ 🪙</strong><button class="secondary-btn" data-item="crown">خرید</button></div>
+                    <div class="shop-item"><div>💎</div><h3>الماس آبی</h3><p>نشان ویژه</p><strong>۴۰۰ 🪙</strong><button class="secondary-btn" data-item="diamond">خرید</button></div>
+                    <div class="shop-item"><div>🔥</div><h3>افکت آتشین</h3><p>افکت پیروزی</p><strong>۳۰۰ 🪙</strong><button class="secondary-btn" data-item="fire">خرید</button></div>
+                </div>
+            </section>
+
+            <!-- WALLET -->
+            <section class="page" id="wallet">
+                <div class="section-heading"><div><h2>کیف پول من</h2><p>مدیریت موجودی آزمایشی</p></div></div>
+
+                <div class="wallet-cards">
+                    <div class="wallet-card purple-wallet"><small>موجودی سکه</small><h2>🪙 <span id="walletCoins">1000</span></h2></div>
+                    <div class="wallet-card blue-wallet"><small>موجودی امتیاز</small><h2>⭐ <span id="walletPoints">0</span></h2></div>
+                </div>
+
+                <div class="wallet-actions">
+                    <button class="wallet-action" data-wallet="deposit">＋ <span>افزایش موجودی</span></button>
+                    <button class="wallet-action" data-wallet="withdraw">↗ <span>برداشت آزمایشی</span></button>
+                    <button class="wallet-action" data-wallet="convert">⇄ <span>تبدیل امتیاز به ریال</span></button>
+                </div>
+
+                <div class="panel conversion-panel">
+                    <h3>ماشین‌حساب تبدیل امتیاز</h3>
+                    <p>هر ۱۰۰ امتیاز معادل نمایشی ۵,۰۰۰ تومان است.</p>
+                    <div class="conversion-row">
+                        <input type="number" id="convertAmount" min="100" step="100" value="100" placeholder="مقدار امتیاز">
+                        <button class="primary-btn" id="calculateConversion">محاسبه</button>
+                    </div>
+                    <h3 id="conversionResult">۵,۰۰۰ تومان</h3>
+                    <small>این محاسبه صرفاً نمایشی است؛ انتقال پول انجام نمی‌شود.</small>
+                </div>
+
+                <div class="panel">
+                    <div class="section-heading"><h3>تراکنش‌های فروشگاه</h3></div>
+                    <div id="transactionList"><p class="empty-message">هنوز خریدی ثبت نشده است.</p></div>
+                </div>
+            </section>
+
+            <!-- FRIENDS -->
+            <section class="page" id="friends">
+                <div class="section-heading"><div><h2>دوستان من</h2><p>دعوت دوستان در نسخه آنلاین فعال خواهد شد.</p></div></div>
+                <div class="empty-state"><div>♧</div><h3>دوستانت را به میدان دعوت کن</h3><p>سیستم دعوت و دوئل با دوستان در نسخه آنلاین فعال می‌شود.</p></div>
+            </section>
+
+            <!-- SETTINGS -->
+            <section class="page" id="settings">
+                <div class="section-heading"><div><h2>تنظیمات</h2><p>شخصی‌سازی حساب کاربری</p></div></div>
+
+                <div class="panel settings-panel">
+                    <h3>اطلاعات پروفایل</h3>
+                    <label>نام کاربری</label>
+                    <input type="text" id="usernameInput" maxlength="18">
+                    <button class="primary-btn" id="saveUsername">ذخیره تغییرات</button>
+                </div>
+
+                <div class="panel settings-panel">
+                    <h3>تنظیمات بازی</h3>
+                    <label class="setting-row"><span>صدای بازی</span><input type="checkbox" id="soundToggle" checked></label>
+                    <label class="setting-row"><span>انیمیشن‌ها</span><input type="checkbox" id="animationToggle" checked></label>
+                </div>
+
+                <div class="panel settings-panel">
+                    <h3>اطلاعات و امنیت</h3>
+                    <p class="notice">در نسخه آفلاین اطلاعات بانکی، شماره شبا و کد ملی ذخیره نمی‌شوند. این موارد فقط پس از ایجاد سرور امن و احراز هویت در نسخه نهایی قابل پیاده‌سازی هستند.</p>
+                    <button class="danger-btn" id="resetData">بازنشانی تمام اطلاعات آزمایشی</button>
+                </div>
+            </section>
+
+        </div>
+    </main>
+</div>
+
+<!-- GAME MODAL -->
+<div class="modal-overlay" id="gameModal">
+    <div class="game-modal">
+        <button class="modal-close" id="closeModal">✕</button>
+        <div id="gameModalContent"></div>
+    </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>
